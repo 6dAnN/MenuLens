@@ -5,14 +5,15 @@ import { createClient } from "@/lib/supabase/client";
 import ChatMessages, { type ChatMessage } from "./ChatMessages";
 import Markdown from "./Markdown";
 import CopyButton from "./CopyButton";
-import { History, Menu as MenuIcon, Camera, ChefHat, X } from "lucide-react";
+import RecipePoster, { type RecipeData } from "./RecipePoster";
+import { History, Menu as MenuIcon, Camera, ChefHat, X, Trash2 } from "lucide-react";
 
 type Record = {
   id: string;
   type: "menu" | "dish" | "recipe";
   title: string;
   input: { requirement?: string };
-  result: { text?: string; messages?: ChatMessage[] };
+  result: { text?: string; messages?: ChatMessage[]; recipe?: RecipeData };
   created_at: string;
 };
 
@@ -27,6 +28,7 @@ export default function HistoryPanel() {
   const [records, setRecords] = useState<Record[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Record | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -40,6 +42,15 @@ export default function HistoryPanel() {
     })();
   }, [supabase]);
 
+  async function remove(id: string) {
+    if (!confirm("确定删除这条记录吗？")) return;
+    setDeleting(id);
+    await supabase.from("analyses").delete().eq("id", id);
+    setRecords((rs) => rs.filter((r) => r.id !== id));
+    if (selected?.id === id) setSelected(null);
+    setDeleting(null);
+  }
+
   if (loading) return <p className="text-sm text-[var(--muted)]">加载中...</p>;
   if (records.length === 0)
     return <p className="text-sm text-[var(--muted)]">还没有记录。去识别一张菜单或菜品照片试试吧。</p>;
@@ -50,19 +61,28 @@ export default function HistoryPanel() {
         const meta = TYPE_META[r.type] || TYPE_META.menu;
         const Icon = meta.icon;
         return (
-          <button
+          <div
             key={r.id}
-            onClick={() => setSelected(r)}
-            className="w-full text-left bg-[var(--surface)] border border-[var(--line)] rounded-lg px-4 py-3 flex items-center gap-3 hover:border-[var(--accent)] transition-colors"
+            className="w-full bg-[var(--surface)] border border-[var(--line)] rounded-lg px-4 py-3 flex items-center gap-3 hover:border-[var(--accent)] transition-colors"
           >
-            <Icon className="w-4 h-4 text-[var(--accent)] shrink-0" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium truncate">{r.title}</p>
-              <p className="text-xs text-[var(--muted)]">
-                {meta.label} · {new Date(r.created_at).toLocaleString("zh-CN")}
-              </p>
-            </div>
-          </button>
+            <button onClick={() => setSelected(r)} className="flex items-center gap-3 min-w-0 flex-1 text-left">
+              <Icon className="w-4 h-4 text-[var(--accent)] shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium truncate">{r.title}</p>
+                <p className="text-xs text-[var(--muted)]">
+                  {meta.label} · {new Date(r.created_at).toLocaleString("zh-CN")}
+                </p>
+              </div>
+            </button>
+            <button
+              onClick={() => remove(r.id)}
+              disabled={deleting === r.id}
+              className="text-[var(--muted)] hover:text-[var(--accent)] shrink-0 p-1"
+              title="删除记录"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
         );
       })}
 
@@ -94,6 +114,11 @@ export default function HistoryPanel() {
                 </div>
               </div>
             ) : null}
+            {selected.result?.recipe && (
+              <div className="mt-4">
+                <RecipePoster data={selected.result.recipe} />
+              </div>
+            )}
           </div>
         </div>
       )}
