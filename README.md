@@ -2,56 +2,69 @@
 
 **线上地址**: https://menulens-omega.vercel.app （已部署 Vercel + Supabase 云数据库）
 
-菜单识别点单 / 拍照识菜问答 / 个性化动态调整 / AI 菜谱助手。
-邮箱验证码登录，数据存入云端数据库，可部署上线。
+菜单识别点单 / 拍照识菜问答 / AI 菜谱助手 + 可下载菜谱海报。
+邮箱验证码登录（QQ 邮箱 SMTP 发信），Agent 多轮对话式调整，数据存云端数据库。
+
+## 功能
+
+| 板块 | 说明 |
+|---|---|
+| 菜单点单 | 上传菜单照片 + 人数/预算/口味 → 识别菜品价格 → 生成点单方案，可对话调整（"不吃香菜""预算降 50"） |
+| 拍照识菜 | 上传菜品照片 → 识别菜系、食材、烹饪方式、热量，可多轮追问 |
+| 菜谱助手 | 按现有食材生成菜谱（JSON 结构化），附精美海报卡片，一键下载 PNG |
+| 历史记录 | 完整保存每次识别结果与全部对话记录，可随时回看 |
+
+- 输出为 Markdown 渲染（表格/加粗/标题），每段结果可一键复制
+- 暖色主题，移动端适配（手机可直接拍照上传）
 
 ## 技术栈
 
-- Next.js 16（前端 + API 一体）
-- Supabase：邮箱 OTP 登录 + Postgres 数据库（行级安全，每人只能看到自己的数据）
-- OpenRouter 低成本视觉模型（默认 `qwen/qwen3-vl-8b-instruct`，约 $0.25/百万 token）
-- 部署目标：Vercel（免费）
+- Next.js 16（前端 + API 一体），部署 Vercel
+- Supabase：邮箱 OTP 登录 + Postgres（行级安全）+ QQ 邮箱自定义 SMTP
+- OpenRouter 视觉模型 `qwen/qwen3-vl-8b-instruct`（约 ¥0.002/千次调用）
+- 菜谱海报：Canvas 2D 绘制导出（中文零乱码）
 
-## 本地启动（三步）
+## 本地启动
 
-1. **创建 Supabase 项目**：到 [supabase.com](https://supabase.com) 免费新建项目。
-   - 项目设置 Settings → API，复制 `Project URL` 和 `anon public key`，填入 `.env.local`
-   - 打开 SQL Editor，粘贴并执行 `supabase/schema.sql`（建表 + 权限）
-2. **启动**：`npm install && npm run dev`，打开 http://localhost:3000
-3. **登录**：输入邮箱 → 收验证码 → 登录（免费档 Supabase 会代发验证码邮件）
+1. 创建 Supabase 项目，Settings → API 复制 URL 和 anon key 填入 `.env.local`
+2. SQL Editor 执行 `supabase/schema.sql`（建表 + 行级安全 + 授权）
+3. `npm install && npm run dev`，打开 http://localhost:3000
+4. 自定义 SMTP：Authentication → SMTP Settings（本项目用 QQ 邮箱 smtp.qq.com:465 + 授权码）
 
-> 邮件默认从 Supabase 域名发出，可能在垃圾邮件里。上线前建议在
-> Supabase → Authentication → Emails 配置自定义 SMTP。
+## 部署 Vercel
 
-## 上线 Vercel（对外可用）
+```bash
+npm i -g vercel
+vercel login
+vercel link --yes
+# 推送 4 个环境变量（OPENROUTER_API_KEY / OPENROUTER_MODEL / NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY）
+vercel --prod
+```
 
-1. 把代码推到 GitHub：`git init && git add . && git commit -m "init"`，然后在 GitHub 建仓库并 push
-2. 到 [vercel.com](https://vercel.com) 用 GitHub 登录 → Import 该仓库
-3. 在 Environment Variables 里添加 `.env.local` 中的 4 个变量
-4. Deploy，几分钟后获得 `https://xxx.vercel.app` 公开网址
-5. 回 Supabase → Authentication → URL Configuration，把 Site URL 改为你的 Vercel 域名
+部署后到 Supabase → Authentication → URL Configuration：
+- Site URL 改为正式域名
+- Redirect URLs 添加 `https://你的域名/auth/callback`
 
-`.env.local` 和 `key.txt` 已在 .gitignore 中，**不会**被提交。
+`.env.local` 和 `key.txt` 已在 .gitignore 中，不会被提交。
 
 ## 目录结构
 
 ```
 src/
   app/
-    page.tsx            主页（需登录）
-    login/              邮箱验证码登录
-    api/analyze/        菜单/菜品图片识别
-    api/chat/           对话式调整与追问
-    api/recipe/         菜谱生成
-  components/           四个功能面板 + 通用组件
-  lib/ai.ts             OpenRouter 调用
-  lib/prompts.ts        各功能 prompt（效果调优都改这里）
-supabase/schema.sql     数据库建表脚本
+    page.tsx              主页（需登录）
+    login/                邮箱验证码登录（含魔法链接 hash 兜底）
+    auth/callback/        魔法链接回调
+    api/analyze/          菜单/菜品图片识别
+    api/chat/             Agent 多轮对话（持久化完整消息记录）
+    api/recipe/           菜谱生成（JSON 结构化输出）
+  components/
+    ChatThread.tsx        Agent 对话界面（气泡 + 输入）
+    ChatMessages.tsx      消息气泡渲染
+    Markdown.tsx          Markdown 渲染（含转义清理）
+    RecipePoster.tsx      菜谱海报（Canvas 绘制 + 下载）
+    ...
+  lib/ai.ts               OpenRouter 调用
+  lib/prompts.ts          各功能 prompt（效果调优改这里）
+supabase/schema.sql       数据库建表脚本
 ```
-
-## 成本参考（免费额度内可跑 MVP）
-
-- Vercel Hobby：免费
-- Supabase Free：500MB 数据库 + 5 万月活
-- OpenRouter：识别一次菜单约 0.001 元人民币量级
-
