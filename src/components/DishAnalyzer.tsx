@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import ImageUpload from "./ImageUpload";
-import ResultView from "./ResultView";
-import ChatBox from "./ChatBox";
+import ChatThread from "./ChatThread";
 import { Camera, Loader2 } from "lucide-react";
 
 export default function DishAnalyzer() {
@@ -39,22 +38,20 @@ export default function DishAnalyzer() {
       <button
         onClick={analyze}
         disabled={!image || loading}
-        className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-md px-5 py-2.5 text-sm font-medium flex items-center gap-2 disabled:opacity-50"
+        className="w-full sm:w-auto bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-md px-5 py-2.5 text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50"
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
         {loading ? "识别中..." : "识别这道菜"}
       </button>
       {result && (
-        <>
-          <ResultView text={result} />
-          <ChatBox
-            analysisId={analysisId}
-            context={result}
-            image={image}
-            placeholder="追问这道菜，例如：怎么做？热量高吗？源自哪里？"
-            onResult={setResult}
-          />
-        </>
+        <ChatThread
+          key={analysisId || result.slice(0, 20)}
+          analysisId={analysisId}
+          requirement="识别菜品照片并回答相关问题"
+          image={image}
+          initialText={result}
+          placeholder="追问这道菜：怎么做？热量高吗？源自哪里？"
+        />
       )}
     </div>
   );

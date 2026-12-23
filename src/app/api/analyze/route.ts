@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
         type: kind,
         title: result.split("\n").map((l: string) => l.trim().replace(/^#+\s*/, "")).find((l: string) => l && !l.startsWith("-") && !l.startsWith("|"))?.slice(0, 60) || (kind === "menu" ? "菜单点单" : "拍照识菜"),
         input: { requirement: requirement || "" },
-        result: { text: result, image },
+        result: { messages: [{ role: "assistant", content: result }], image },
       })
       .select("id")
       .single();
@@ -51,4 +51,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "分析失败" }, { status: 500 });
   }
 }
+
 

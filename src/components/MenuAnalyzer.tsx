@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import ImageUpload from "./ImageUpload";
-import ResultView from "./ResultView";
-import ChatBox from "./ChatBox";
+import ChatThread from "./ChatThread";
 import { ScanSearch, Loader2 } from "lucide-react";
 
 export default function MenuAnalyzer() {
@@ -12,6 +11,7 @@ export default function MenuAnalyzer() {
   const [budget, setBudget] = useState("");
   const [taste, setTaste] = useState("");
   const [result, setResult] = useState("");
+  const [requirement, setRequirement] = useState("");
   const [analysisId, setAnalysisId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -20,15 +20,16 @@ export default function MenuAnalyzer() {
     setLoading(true);
     setResult("");
     try {
-      const requirement = `${people} 人就餐${budget ? `，预算 ${budget} 元` : ""}${taste ? `，口味偏好：${taste}` : ""}`;
+      const req = `${people} 人就餐${budget ? `，预算 ${budget} 元` : ""}${taste ? `，口味偏好：${taste}` : ""}`;
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "menu", image, requirement }),
+        body: JSON.stringify({ kind: "menu", image, requirement: req }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "识别失败");
       setResult(data.result);
+      setRequirement(req);
       setAnalysisId(data.id || null);
     } catch (e) {
       alert(e instanceof Error ? e.message : "识别失败");
@@ -46,7 +47,7 @@ export default function MenuAnalyzer() {
           <input
             type="number" min={1} value={people}
             onChange={(e) => setPeople(e.target.value)}
-            className="w-full border border-[var(--line)] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30"
+            className="w-full border border-[var(--line)] bg-[var(--surface)] rounded-md px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30"
           />
         </label>
         <label className="text-sm">
@@ -54,7 +55,7 @@ export default function MenuAnalyzer() {
           <input
             type="number" min={0} value={budget} placeholder="不限"
             onChange={(e) => setBudget(e.target.value)}
-            className="w-full border border-[var(--line)] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30"
+            className="w-full border border-[var(--line)] bg-[var(--surface)] rounded-md px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30"
           />
         </label>
         <label className="text-sm">
@@ -62,29 +63,27 @@ export default function MenuAnalyzer() {
           <input
             value={taste} placeholder="如：微辣、清淡"
             onChange={(e) => setTaste(e.target.value)}
-            className="w-full border border-[var(--line)] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30"
+            className="w-full border border-[var(--line)] bg-[var(--surface)] rounded-md px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30"
           />
         </label>
       </div>
       <button
         onClick={analyze}
         disabled={!image || loading}
-        className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-md px-5 py-2.5 text-sm font-medium flex items-center gap-2 disabled:opacity-50"
+        className="w-full sm:w-auto bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-md px-5 py-2.5 text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50"
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ScanSearch className="w-4 h-4" />}
         {loading ? "识别中..." : "识别并生成点单方案"}
       </button>
       {result && (
-        <>
-          <ResultView text={result} />
-          <ChatBox
-            analysisId={analysisId}
-            context={result}
-            image={image}
-            placeholder="继续调整需求，例如：不吃香菜、少辣、预算降到 150"
-            onResult={setResult}
-          />
-        </>
+        <ChatThread
+          key={analysisId || result.slice(0, 20)}
+          analysisId={analysisId}
+          requirement={requirement}
+          image={image}
+          initialText={result}
+          placeholder="继续调整或追问：不吃香菜、少辣、预算降到 150..."
+        />
       )}
     </div>
   );
