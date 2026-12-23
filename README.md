@@ -33,13 +33,7 @@
 
 ## 部署 Vercel
 
-```bash
-npm i -g vercel
-vercel login
-vercel link --yes
-# 推送 4 个环境变量（OPENROUTER_API_KEY / OPENROUTER_MODEL / NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY）
-vercel --prod
-```
+已连接 GitHub 仓库自动部署：git push 到 main 分支即可自动上线。
 
 部署后到 Supabase → Authentication → URL Configuration：
 - Site URL 改为正式域名
@@ -68,3 +62,4 @@ src/
   lib/prompts.ts          各功能 prompt（效果调优改这里）
 supabase/schema.sql       数据库建表脚本
 ```
+
