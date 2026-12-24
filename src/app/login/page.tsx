@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { UtensilsCrossed, Mail, KeyRound, Loader2 } from "lucide-react";
+import { Mail, KeyRound, Loader2 } from "lucide-react";
+import Logo from "@/components/Logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -86,9 +87,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="flex items-center gap-3 mb-8">
-          <div className="w-11 h-11 rounded-xl bg-[var(--accent)] flex items-center justify-center">
-            <UtensilsCrossed className="w-6 h-6 text-white" />
-          </div>
+          <Logo size={44} />
           <div>
             <h1 className="text-xl font-bold">MenuLens</h1>
             <p className="text-sm text-[var(--muted)]">你的 AI 美食助手</p>
@@ -155,4 +154,6 @@ export default function LoginPage() {
     </div>
   );
 }
+
+
 

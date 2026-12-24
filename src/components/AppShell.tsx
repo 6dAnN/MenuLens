@@ -7,7 +7,9 @@ import MenuAnalyzer from "./MenuAnalyzer";
 import DishAnalyzer from "./DishAnalyzer";
 import RecipeAssistant from "./RecipeAssistant";
 import HistoryPanel from "./HistoryPanel";
-import { UtensilsCrossed, Menu, Camera, ChefHat, History, LogOut } from "lucide-react";
+import { Menu, Camera, ChefHat, History, LogOut } from "lucide-react";
+import Logo from "./Logo";
+import FloatingAssistant from "./FloatingAssistant";
 
 const TABS = [
   { id: "menu", label: "菜单点单", icon: Menu, desc: "上传菜单，按人数、预算和口味生成点单方案" },
@@ -33,9 +35,7 @@ export default function AppShell({ email }: { email: string }) {
       <header className="border-b border-[var(--line)] bg-[var(--surface)]">
         <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center">
-              <UtensilsCrossed className="w-4.5 h-4.5 text-white" />
-            </div>
+            <Logo size={32} />
             <span className="font-bold">MenuLens</span>
           </div>
           <div className="flex items-center gap-3">
@@ -73,7 +73,9 @@ export default function AppShell({ email }: { email: string }) {
         {tab === "recipe" && <RecipeAssistant />}
         {tab === "history" && <HistoryPanel />}
       </main>
+      <FloatingAssistant />
     </div>
   );
 }
+
 
