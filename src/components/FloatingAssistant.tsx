@@ -57,7 +57,7 @@ export default function FloatingAssistant() {
 
       {/* 对话面板 */}
       {open && (
-        <div className="fixed z-50 inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-24 sm:right-5 sm:w-[380px] bg-[var(--bg)] sm:rounded-2xl rounded-t-2xl shadow-2xl border border-[var(--line)] flex flex-col h-[75vh] sm:h-[540px]">
+        <div className="fixed z-50 left-0 right-0 bottom-0 sm:left-auto sm:right-5 sm:bottom-24 sm:w-[380px] bg-[var(--bg)] sm:rounded-2xl rounded-t-2xl shadow-2xl border border-[var(--line)] flex flex-col h-[75vh] sm:h-[540px]">
           <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--line)] bg-[var(--surface)] sm:rounded-t-2xl rounded-t-2xl shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/cat-assistant.png" alt="" className="w-9 h-9 object-contain" />
@@ -115,3 +115,4 @@ export default function FloatingAssistant() {
     </>
   );
 }
+
