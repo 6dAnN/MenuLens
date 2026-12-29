@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { callLLMStream, searchWeb, type WebCitation } from "@/lib/ai";
+import { fetchReadablePages } from "@/lib/web";
 import { SYSTEM_BASE } from "@/lib/prompts";
 
 const REVIEW_SYSTEM = `${SYSTEM_BASE}
 
-你只能根据用户提供的搜索结果摘录总结餐厅真实评价。搜索结果来自大众点评、美团、小红书。
+你只能根据用户提供的搜索摘要和网页正文总结餐厅真实评价。搜索结果来自大众点评、美团、小红书。
 要求：
 - 不要使用模型记忆、常识或猜测补充评分、人数、用户名或评价
 - 摘录里没有的信息写"未找到可靠结果"
@@ -94,6 +95,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const pages = await fetchReadablePages(citations);
+
     const { data: record, error } = await supabase
       .from("analyses")
       .insert({
@@ -117,8 +120,11 @@ export async function POST(req: NextRequest) {
               { role: "system", content: REVIEW_SYSTEM },
               {
                 role: "user",
-                content: `餐厅：${query}\n\n以下是本次搜索到的原始摘录。请只根据这些内容总结，不要补充外部信息：\n\n${citations
-                  .map((c, i) => `### 来源${i + 1}: ${c.title}\nURL: ${c.url}\n内容：${c.content}`)
+                content: `餐厅：${query}\n\n以下是本次搜索到的原始摘要和网页正文。请优先使用网页正文，搜索摘要作为补充；不要补充外部信息：\n\n${pages
+                  .map(
+                    (p, i) =>
+                      `### 来源${i + 1}: ${p.title}\nURL: ${p.url}\n内容：${p.content}`
+                  )
                   .join("\n\n")}`,
               },
             ],

@@ -62,10 +62,12 @@ export default function ReviewSearch({ image }: { image: string | null }) {
           className="h-[42px] px-4 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-md text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-          {loading ? "搜索中..." : "搜评价"}
+          {loading ? "Agent 抓取中..." : "搜评价"}
         </button>
       </div>
-      <p className="text-xs text-[var(--muted)]">仅汇总大众点评、美团、小红书，并附来源链接。</p>
+      <p className="text-xs text-[var(--muted)]">
+        Agent 会自动抓取大众点评、美团、小红书的网页正文，并附真实来源链接。
+      </p>
       {result && (
         <ChatThread
           analysisId={analysisId}
