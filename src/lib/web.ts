@@ -5,7 +5,7 @@ export type ReadablePage = {
 };
 
 const FETCH_TIMEOUT_MS = 15_000;
-const MAX_CONTENT_CHARS = 12_000;
+const MAX_CONTENT_CHARS = 8_000;
 
 function cleanPageText(text: string) {
   return text
