@@ -6,11 +6,11 @@ import ChatMessages, { type ChatMessage } from "./ChatMessages";
 import Markdown from "./Markdown";
 import CopyButton from "./CopyButton";
 import RecipePoster, { type RecipeData } from "./RecipePoster";
-import { History, Menu as MenuIcon, Camera, ChefHat, X, Trash2 } from "lucide-react";
+import { History, Menu as MenuIcon, Camera, ChefHat, Star, X, Trash2 } from "lucide-react";
 
 type Record = {
   id: string;
-  type: "menu" | "dish" | "recipe";
+  type: "menu" | "dish" | "recipe" | "reviews";
   title: string;
   input: { requirement?: string };
   result: { text?: string; messages?: ChatMessage[]; recipe?: RecipeData };
@@ -21,6 +21,7 @@ const TYPE_META = {
   menu: { label: "菜单点单", icon: MenuIcon },
   dish: { label: "拍照识菜", icon: Camera },
   recipe: { label: "菜谱", icon: ChefHat },
+  reviews: { label: "真实评价", icon: Star },
 };
 
 export default function HistoryPanel({ isGuest }: { isGuest: boolean }) {

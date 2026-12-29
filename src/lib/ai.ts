@@ -3,7 +3,15 @@ export type ChatMessage = {
   content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }>;
 };
 
-export async function callLLM(messages: ChatMessage[], maxTokens = 3000): Promise<string> {
+export type LLMOptions = {
+  webSearch?: boolean;
+};
+
+export async function callLLM(
+  messages: ChatMessage[],
+  maxTokens = 3000,
+  options: LLMOptions = {}
+): Promise<string> {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -17,6 +25,7 @@ export async function callLLM(messages: ChatMessage[], maxTokens = 3000): Promis
       messages,
       max_tokens: maxTokens,
       temperature: 0.4,
+      ...(options.webSearch ? { plugins: [{ id: "web", search: { max_results: 8 } }] } : {}),
     }),
   });
 
@@ -30,7 +39,8 @@ export async function callLLM(messages: ChatMessage[], maxTokens = 3000): Promis
 
 export async function* callLLMStream(
   messages: ChatMessage[],
-  maxTokens = 3000
+  maxTokens = 3000,
+  options: LLMOptions = {}
 ): AsyncGenerator<string> {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -46,6 +56,7 @@ export async function* callLLMStream(
       max_tokens: maxTokens,
       temperature: 0.4,
       stream: true,
+      ...(options.webSearch ? { plugins: [{ id: "web", search: { max_results: 8 } }] } : {}),
     }),
   });
 

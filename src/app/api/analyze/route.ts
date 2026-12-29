@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { callLLMStream } from "@/lib/ai";
-import { SYSTEM_BASE, MENU_PROMPT, DISH_PROMPT } from "@/lib/prompts";
+import { SYSTEM_BASE, MENU_PROMPT, MENU_TRANSLATION_PROMPT, DISH_PROMPT } from "@/lib/prompts";
 
 type ProfileInput = {
   people?: string;
@@ -24,18 +24,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { kind, image, requirement, profile } = await req.json();
+  const { kind, image, requirement, profile, mode = "order", translationDirection = "中文菜单翻译成英文" } = await req.json();
   if (!image || typeof image !== "string") {
     return NextResponse.json({ error: "缺少图片" }, { status: 400 });
   }
 
-  const prompt = kind === "menu" ? MENU_PROMPT : DISH_PROMPT;
+  const translate = kind === "menu" && mode === "translate";
+  const prompt = kind === "menu" ? (translate ? MENU_TRANSLATION_PROMPT : MENU_PROMPT) : DISH_PROMPT;
   const inputProfile: ProfileInput = profile || {};
   const people = inputProfile.people || "2";
   const budget = inputProfile.budget || "";
   const taste = inputProfile.taste || "";
   const notes = inputProfile.notes || "";
   const effectiveRequirement =
+    translate
+      ? `菜单翻译：${translationDirection}`
+      :
     requirement ||
     [
       `${people} 人就餐`,
@@ -59,7 +63,7 @@ export async function POST(req: NextRequest) {
           user_id: user.id,
           type: kind,
           title: "正在生成结果...",
-          input: { requirement: effectiveRequirement || "" },
+          input: { requirement: effectiveRequirement || "", mode: translate ? "translate" : "order" },
           result: { messages: [], image },
         })
         .select("id")
@@ -78,7 +82,7 @@ export async function POST(req: NextRequest) {
               role: "system",
               content:
                 SYSTEM_BASE +
-                (notes
+                (!translate && notes
                   ? `\n\n用户饮食禁忌：${notes}。所有推荐必须严格避开这些食材和因素。`
                   : ""),
             },
@@ -100,7 +104,7 @@ export async function POST(req: NextRequest) {
                 .split("\n")
                 .map((l) => l.trim().replace(/^#+\s*/, ""))
                 .find((l) => l && !l.startsWith("-") && !l.startsWith("|"))
-                ?.slice(0, 60) || (kind === "menu" ? "菜单点单" : "拍照识菜");
+                ?.slice(0, 60) || (translate ? "菜单翻译" : kind === "menu" ? "菜单点单" : "拍照识菜");
             await Promise.all([
               supabase
                 .from("analyses")
@@ -113,7 +117,7 @@ export async function POST(req: NextRequest) {
                 })
                 .eq("id", recordId)
                 .eq("user_id", user.id),
-              kind === "menu"
+              kind === "menu" && !translate
                 ? supabase.from("profiles").upsert({
                     user_id: user.id,
                     people,

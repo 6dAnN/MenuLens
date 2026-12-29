@@ -12,7 +12,7 @@ import Logo from "./Logo";
 import FloatingAssistant from "./FloatingAssistant";
 
 const TABS = [
-  { id: "menu", label: "菜单点单", icon: Menu, desc: "上传菜单，按人数、预算和口味生成点单方案" },
+  { id: "menu", label: "菜单点单", icon: Menu, desc: "上传菜单，生成点单方案、翻译菜单，并搜索真实评价" },
   { id: "dish", label: "拍照识菜", icon: Camera, desc: "上传菜品照片，识别菜系、食材、做法并追问" },
   { id: "recipe", label: "菜谱助手", icon: ChefHat, desc: "告诉我你有什么食材，生成个性化菜谱" },
   { id: "history", label: "历史记录", icon: History, desc: "查看你之前的识别与生成记录" },

@@ -50,7 +50,7 @@ export default function ChatThread({
 
   return (
     <div className="space-y-4">
-      <ChatMessages messages={messages} />
+      <ChatMessages messages={messages} analysisId={analysisId} />
       {loading && (
         <div className="flex items-center gap-2 text-sm text-[var(--muted)]">
           <Loader2 className="w-4 h-4 animate-spin" /> 思考中...
