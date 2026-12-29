@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import ChatMessages, { type ChatMessage } from "./ChatMessages";
+import { streamPost } from "@/lib/stream";
 import { X, Send, Loader2 } from "lucide-react";
 
 const SUGGESTIONS = ["鸡胸肉怎么做好吃又嫩？", "隔夜菜到底能不能吃？", "推荐几道 15 分钟快手菜"];
@@ -22,14 +23,15 @@ export default function FloatingAssistant() {
     setInput("");
     setLoading(true);
     try {
-      const res = await fetch("/api/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next }),
+      setMessages([...next, { role: "assistant", content: "" }]);
+      const assistantIndex = next.length;
+      await streamPost("/api/assistant", { messages: next }, (text) => {
+        setMessages((prev) => {
+          const copy = [...prev];
+          copy[assistantIndex] = { role: "assistant", content: text };
+          return copy;
+        });
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "对话失败");
-      setMessages([...next, { role: "assistant", content: data.result }]);
     } catch (e) {
       setMessages([...next, { role: "assistant", content: "抱歉喵，出了点问题：" + (e instanceof Error ? e.message : "请稍后再试") }]);
     } finally {

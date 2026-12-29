@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import ChatMessages, { type ChatMessage } from "./ChatMessages";
+import { streamPost } from "@/lib/stream";
 import { Send, Loader2 } from "lucide-react";
 
 export default function ChatThread({
@@ -9,36 +10,37 @@ export default function ChatThread({
   requirement,
   image,
   initialText,
+  streamText,
   placeholder,
 }: {
   analysisId: string | null;
   requirement: string;
   image: string | null;
   initialText: string;
+  streamText?: string;
   placeholder: string;
 }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { role: "assistant", content: initialText },
-  ]);
+  const [turns, setTurns] = useState<ChatMessage[]>([]);
+  const [reply, setReply] = useState("");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const messages: ChatMessage[] = turns.length
+    ? [...turns, { role: "assistant", content: reply }]
+    : [{ role: "assistant", content: streamText ?? initialText }];
 
   async function send() {
     const msg = input.trim();
     if (!msg || loading) return;
     const next = [...messages, { role: "user" as const, content: msg }];
-    setMessages(next);
+    setTurns(next);
+    setReply("");
     setInput("");
     setLoading(true);
     try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ analysisId, requirement, messages: next, image }),
+      await streamPost("/api/chat", { analysisId, requirement, messages: next, image }, (text) => {
+        setReply(text);
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "对话失败");
-      setMessages([...next, { role: "assistant", content: data.result }]);
     } catch (e) {
       alert(e instanceof Error ? e.message : "对话失败");
     } finally {

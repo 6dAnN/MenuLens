@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { callLLM, type ChatMessage } from "@/lib/ai";
+import { callLLMStream, type ChatMessage } from "@/lib/ai";
 
 const ASSISTANT_PROMPT = `你是 MenuLens 的 AI 美食助手"小厨"，一只专业又可爱的猫咪厨师。你的特点：
 - 只回答美食相关话题：食材选购与处理、烹饪技巧、菜谱做法、营养与热量、食品安全与保存、餐饮文化、点餐与搭配建议等
@@ -28,8 +28,28 @@ export async function POST(req: NextRequest) {
         content: m.content,
       })),
     ];
-    const result = await callLLM(llmMessages, 1500);
-    return NextResponse.json({ result });
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const encoder = new TextEncoder();
+        try {
+          for await (const chunk of callLLMStream(llmMessages, 1500)) {
+            controller.enqueue(encoder.encode(chunk));
+          }
+        } catch (e) {
+          const message = e instanceof Error ? e.message : "生成中断";
+          controller.enqueue(encoder.encode(`\n\n生成中断：${message}`));
+        } finally {
+          controller.close();
+        }
+      },
+    });
+
+    return new NextResponse(stream, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache",
+      },
+    });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "对话失败" }, { status: 500 });
   }

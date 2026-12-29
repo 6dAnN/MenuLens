@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ImageUpload from "./ImageUpload";
 import ChatThread from "./ChatThread";
+import { streamPost } from "@/lib/stream";
 import { ScanSearch, Loader2 } from "lucide-react";
 
 export default function MenuAnalyzer() {
@@ -10,27 +11,44 @@ export default function MenuAnalyzer() {
   const [people, setPeople] = useState("2");
   const [budget, setBudget] = useState("");
   const [taste, setTaste] = useState("");
+  const [notes, setNotes] = useState("");
   const [result, setResult] = useState("");
   const [requirement, setRequirement] = useState("");
   const [analysisId, setAnalysisId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/profile")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setPeople(data.people || "2");
+        setBudget(data.budget || "");
+        setTaste(data.taste || "");
+        setNotes(data.notes || "");
+      })
+      .catch(() => {});
+  }, []);
 
   async function analyze() {
     if (!image || loading) return;
     setLoading(true);
     setResult("");
     try {
-      const req = `${people} 人就餐${budget ? `，预算 ${budget} 元` : ""}${taste ? `，口味偏好：${taste}` : ""}`;
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "menu", image, requirement: req }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "识别失败");
-      setResult(data.result);
+      const req = `${people} 人就餐${budget ? `，预算 ${budget} 元` : ""}${taste ? `，口味偏好：${taste}` : ""}${notes ? `，忌口/过敏：${notes}` : ""}`;
+      const { text, analysisId: id } = await streamPost(
+        "/api/analyze",
+        {
+          kind: "menu",
+          image,
+          requirement: req,
+          profile: { people, budget, taste, notes },
+        },
+        setResult
+      );
+      if (!text) throw new Error("识别结果为空");
       setRequirement(req);
-      setAnalysisId(data.id || null);
+      setAnalysisId(id);
     } catch (e) {
       alert(e instanceof Error ? e.message : "识别失败");
     } finally {
@@ -67,6 +85,14 @@ export default function MenuAnalyzer() {
           />
         </label>
       </div>
+      <label className="block text-sm">
+        <span className="block text-[var(--muted)] mb-1">忌口 / 过敏 / 禁忌（可留空）</span>
+        <input
+          value={notes} placeholder="如：不吃香菜、花生过敏、不吃内脏"
+          onChange={(e) => setNotes(e.target.value)}
+          className="w-full border border-[var(--line)] bg-[var(--surface)] rounded-md px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30"
+        />
+      </label>
       <button
         onClick={analyze}
         disabled={!image || loading}
@@ -77,11 +103,11 @@ export default function MenuAnalyzer() {
       </button>
       {result && (
         <ChatThread
-          key={analysisId || result.slice(0, 20)}
           analysisId={analysisId}
           requirement={requirement}
           image={image}
           initialText={result}
+          streamText={result}
           placeholder="继续调整或追问：不吃香菜、少辣、预算降到 150..."
         />
       )}

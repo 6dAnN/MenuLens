@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import AppShell from "@/components/AppShell";
@@ -10,8 +9,7 @@ async function AuthedHome() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-  return <AppShell email={user.email || ""} />;
+  return <AppShell email={user?.email || null} />;
 }
 
 export default function Home() {

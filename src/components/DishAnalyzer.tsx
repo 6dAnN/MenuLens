@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ImageUpload from "./ImageUpload";
 import ChatThread from "./ChatThread";
+import { streamPost } from "@/lib/stream";
 import { Camera, Loader2 } from "lucide-react";
 
 export default function DishAnalyzer() {
@@ -16,15 +17,13 @@ export default function DishAnalyzer() {
     setLoading(true);
     setResult("");
     try {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "dish", image }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "识别失败");
-      setResult(data.result);
-      setAnalysisId(data.id || null);
+      const { text, analysisId: id } = await streamPost(
+        "/api/analyze",
+        { kind: "dish", image },
+        setResult
+      );
+      if (!text) throw new Error("识别结果为空");
+      setAnalysisId(id);
     } catch (e) {
       alert(e instanceof Error ? e.message : "识别失败");
     } finally {
@@ -45,11 +44,11 @@ export default function DishAnalyzer() {
       </button>
       {result && (
         <ChatThread
-          key={analysisId || result.slice(0, 20)}
           analysisId={analysisId}
           requirement="识别菜品照片并回答相关问题"
           image={image}
           initialText={result}
+          streamText={result}
           placeholder="追问这道菜：怎么做？热量高吗？源自哪里？"
         />
       )}

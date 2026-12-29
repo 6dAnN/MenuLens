@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { callLLM, type ChatMessage } from "@/lib/ai";
+import { callLLMStream, type ChatMessage } from "@/lib/ai";
 import { SYSTEM_BASE } from "@/lib/prompts";
 
 // POST /api/chat  { analysisId, requirement, messages: {role,content}[], image? }
@@ -28,18 +28,38 @@ export async function POST(req: NextRequest) {
         content: m.content,
       })),
     ];
-    const result = await callLLM(llmMessages);
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const encoder = new TextEncoder();
+        let result = "";
+        try {
+          for await (const chunk of callLLMStream(llmMessages)) {
+            result += chunk;
+            controller.enqueue(encoder.encode(chunk));
+          }
+          const allMessages = [...messages, { role: "assistant", content: result }];
+          if (analysisId) {
+            await supabase
+              .from("analyses")
+              .update({ result: { messages: allMessages, image: image || null } })
+              .eq("id", analysisId)
+              .eq("user_id", user.id);
+          }
+        } catch (e) {
+          const message = e instanceof Error ? e.message : "生成中断";
+          controller.enqueue(encoder.encode(`\n\n生成中断：${message}`));
+        } finally {
+          controller.close();
+        }
+      },
+    });
 
-    const allMessages = [...messages, { role: "assistant", content: result }];
-    if (analysisId) {
-      await supabase
-        .from("analyses")
-        .update({ result: { messages: allMessages, image: image || null } })
-        .eq("id", analysisId)
-        .eq("user_id", user.id);
-    }
-
-    return NextResponse.json({ result });
+    return new NextResponse(stream, {
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache",
+      },
+    });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "对话失败" }, { status: 500 });
   }

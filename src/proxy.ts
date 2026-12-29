@@ -39,10 +39,11 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const isLoginPage = request.nextUrl.pathname === "/login";
+  const isApiRoute = request.nextUrl.pathname.startsWith("/api/");
   if (request.nextUrl.pathname.startsWith("/auth/")) {
     return response;
   }
-  if (!user && !isLoginPage) {
+  if (!user && !isLoginPage && !isApiRoute && request.nextUrl.pathname !== "/") {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   if (user && isLoginPage) {

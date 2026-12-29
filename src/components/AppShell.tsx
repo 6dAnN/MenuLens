@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import MenuAnalyzer from "./MenuAnalyzer";
 import DishAnalyzer from "./DishAnalyzer";
 import RecipeAssistant from "./RecipeAssistant";
 import HistoryPanel from "./HistoryPanel";
-import { Menu, Camera, ChefHat, History, LogOut } from "lucide-react";
+import { Menu, Camera, ChefHat, History, LogOut, LogIn, X, UserPlus } from "lucide-react";
 import Logo from "./Logo";
 import FloatingAssistant from "./FloatingAssistant";
 
@@ -18,9 +18,18 @@ const TABS = [
   { id: "history", label: "历史记录", icon: History, desc: "查看你之前的识别与生成记录" },
 ] as const;
 
-export default function AppShell({ email }: { email: string }) {
+export default function AppShell({ email }: { email: string | null }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("menu");
+  const [authRequired, setAuthRequired] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    function requireAuth() {
+      setAuthRequired(true);
+    }
+    window.addEventListener("ml:auth-required", requireAuth);
+    return () => window.removeEventListener("ml:auth-required", requireAuth);
+  }, []);
 
   async function logout() {
     await createClient().auth.signOut();
@@ -39,10 +48,21 @@ export default function AppShell({ email }: { email: string }) {
             <span className="font-bold">MenuLens</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs text-[var(--muted)] hidden sm:inline">{email}</span>
-            <button onClick={logout} className="text-[var(--muted)] hover:text-[var(--ink)]" title="退出登录">
-              <LogOut className="w-4 h-4" />
-            </button>
+            {email ? (
+              <>
+                <span className="text-xs text-[var(--muted)] hidden sm:inline">{email}</span>
+                <button onClick={logout} className="text-[var(--muted)] hover:text-[var(--ink)]" title="退出登录">
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => router.push("/login")}
+                className="flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-md px-3 py-1.5 text-xs font-medium"
+              >
+                <LogIn className="w-3.5 h-3.5" /> 登录
+              </button>
+            )}
           </div>
         </div>
         <nav className="max-w-3xl mx-auto px-4 flex gap-1 overflow-x-auto">
@@ -71,9 +91,30 @@ export default function AppShell({ email }: { email: string }) {
         {tab === "menu" && <MenuAnalyzer />}
         {tab === "dish" && <DishAnalyzer />}
         {tab === "recipe" && <RecipeAssistant />}
-        {tab === "history" && <HistoryPanel />}
+        {tab === "history" && <HistoryPanel isGuest={!email} />}
       </main>
       <FloatingAssistant />
+      {authRequired && (
+        <div className="fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center sm:p-4 z-[60]" onClick={() => setAuthRequired(false)}>
+          <div className="bg-[var(--bg)] rounded-t-2xl sm:rounded-lg max-w-sm w-full p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <h2 className="text-base font-semibold">登录后继续使用</h2>
+                <p className="text-sm text-[var(--muted)] mt-1">邮箱验证码登录后，可继续识别、追问，并保存历史记录。</p>
+              </div>
+              <button onClick={() => setAuthRequired(false)} className="text-[var(--muted)] hover:text-[var(--ink)] shrink-0">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <button
+              onClick={() => router.push("/login")}
+              className="w-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white rounded-md px-4 py-2.5 text-sm font-medium flex items-center justify-center gap-2"
+            >
+              <UserPlus className="w-4 h-4" /> 使用邮箱验证码登录
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

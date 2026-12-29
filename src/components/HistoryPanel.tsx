@@ -23,7 +23,7 @@ const TYPE_META = {
   recipe: { label: "菜谱", icon: ChefHat },
 };
 
-export default function HistoryPanel() {
+export default function HistoryPanel({ isGuest }: { isGuest: boolean }) {
   const supabase = createClient();
   const [records, setRecords] = useState<Record[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,6 +31,7 @@ export default function HistoryPanel() {
   const [deleting, setDeleting] = useState<string | null>(null);
 
   useEffect(() => {
+    if (isGuest) return;
     (async () => {
       const { data } = await supabase
         .from("analyses")
@@ -40,7 +41,7 @@ export default function HistoryPanel() {
       setRecords((data as Record[]) || []);
       setLoading(false);
     })();
-  }, [supabase]);
+  }, [supabase, isGuest]);
 
   async function remove(id: string) {
     if (!confirm("确定删除这条记录吗？")) return;
@@ -51,7 +52,14 @@ export default function HistoryPanel() {
     setDeleting(null);
   }
 
-  if (loading) return <p className="text-sm text-[var(--muted)]">加载中...</p>;
+  const stillLoading = loading && !isGuest;
+  if (stillLoading) return <p className="text-sm text-[var(--muted)]">加载中...</p>;
+  if (isGuest)
+    return (
+      <p className="text-sm text-[var(--muted)]">
+        登录后这里会保存你的菜单识别、菜品问答和菜谱记录。
+      </p>
+    );
   if (records.length === 0)
     return <p className="text-sm text-[var(--muted)]">还没有记录。去识别一张菜单或菜品照片试试吧。</p>;
 
