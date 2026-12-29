@@ -35,6 +35,12 @@ function allowedCitation(c: WebCitation) {
   }
 }
 
+function relevantCitation(c: WebCitation, restaurant: string) {
+  const keyword = restaurant.trim().toLowerCase();
+  if (!keyword) return false;
+  return `${c.title}\n${c.content}`.toLowerCase().includes(keyword);
+}
+
 function sourceBlock(citations: WebCitation[]) {
   const grouped = {
     dianping: citations.filter((c) => new URL(c.url).hostname.includes("dianping.com")),
@@ -74,11 +80,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const [dianping, meituan, xiaohongshu] = await Promise.all([
-      searchWeb(`site:dianping.com ${query} 评价`, 4),
-      searchWeb(`site:meituan.com ${query} 评价`, 4),
-      searchWeb(`site:xiaohongshu.com ${query} 评价`, 4),
+      searchWeb(`"${restaurant}" site:dianping.com ${city} 评价`, 4),
+      searchWeb(`"${restaurant}" site:meituan.com ${city} 评价`, 4),
+      searchWeb(`"${restaurant}" site:xiaohongshu.com ${city} 评价`, 4),
     ]);
-    const citations = [...dianping, ...meituan, ...xiaohongshu].filter(allowedCitation);
+    const citations = [...dianping, ...meituan, ...xiaohongshu].filter(
+      (c) => allowedCitation(c) && relevantCitation(c, restaurant)
+    );
     if (!citations.length) {
       return NextResponse.json(
         { error: "这三个平台没有搜到可靠结果，请确认餐厅名称和城市" },
