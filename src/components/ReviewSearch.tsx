@@ -66,12 +66,12 @@ export default function ReviewSearch({ image }: { image: string | null }) {
         </button>
       </div>
       <p className="text-xs text-[var(--muted)]">
-        Agent 会自动抓取大众点评、美团、小红书的网页正文，并附真实来源链接。
+        Agent 会自动抓取大众点评、小红书的网页正文，并附真实来源链接。
       </p>
       {result && (
         <ChatThread
           analysisId={analysisId}
-          requirement={`真实评价：${restaurant}${city ? `，${city}` : ""}，来源限定大众点评、美团、小红书`}
+          requirement={`真实评价：${restaurant}${city ? `，${city}` : ""}，来源限定大众点评、小红书`}
           image={null}
           initialText={result}
           streamText={result}

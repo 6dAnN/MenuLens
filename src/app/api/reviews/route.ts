@@ -7,20 +7,20 @@ import { SYSTEM_BASE } from "@/lib/prompts";
 const REVIEW_SYSTEM = `${SYSTEM_BASE}
 
 你是 MenuLens 的评价研究 Agent。用户会提供“平台来源”和“补充公开评价来源”。
-平台来源优先来自大众点评、美团、小红书；补充来源只在平台信息不足时使用，并必须明确标注。
+平台来源优先来自大众点评、小红书；补充来源只在平台信息不足时使用，并必须明确标注。
 要求：
 - 不要使用模型记忆、常识或猜测补充评分、人数、用户名或评价
 - 摘录里没有的信息写"未找到可靠结果"
 - 只输出结论和平台摘要，不要输出"来源"章节，系统会自动附加真实来源
-- 每个平台最多 5 条要点，突出评分、好评、差评、排队、服务、价格和招牌菜
-- 补充公开评价要单独说明，不要冒充大众点评 / 美团 / 小红书内容
+- 大众点评最多 5 条要点，突出评分、好评、差评、排队、服务、价格和招牌菜
+- 小红书不输出评分，也不要编造评分；只总结内容主题，如“实探 + 去魅”“点单攻略”“排队实录”“打卡体验”
+- 补充公开评价要单独说明，不要冒充大众点评 / 小红书内容
 - 最后必须给出情感倾向：好评主题、差评主题、排队/服务风险、总体倾向
 
 输出结构：
 ## 综合口碑
 ## 大众点评
-## 美团
-## 小红书
+## 小红书：实探 + 去魅
 ## 补充公开评价
 ## 情感倾向
 ## 点单参考`;
@@ -31,8 +31,6 @@ function allowedCitation(c: WebCitation) {
     return (
       host.endsWith(".dianping.com") ||
       host === "dianping.com" ||
-      host.endsWith(".meituan.com") ||
-      host === "meituan.com" ||
       host.endsWith(".xiaohongshu.com") ||
       host === "xiaohongshu.com"
     );
@@ -76,25 +74,22 @@ function dedupeCitations(citations: WebCitation[]) {
 function sourceBlock(citations: WebCitation[]) {
   const grouped = {
     dianping: citations.filter((c) => new URL(c.url).hostname.includes("dianping.com")),
-    meituan: citations.filter((c) => new URL(c.url).hostname.includes("meituan.com")),
     xiaohongshu: citations.filter((c) => new URL(c.url).hostname.includes("xiaohongshu.com")),
     supplement: citations.filter((c) => {
       const host = new URL(c.url).hostname;
-      return !host.includes("dianping.com") && !host.includes("meituan.com") && !host.includes("xiaohongshu.com");
+      return !host.includes("dianping.com") && !host.includes("xiaohongshu.com");
     }),
   };
   return [
     "\n\n## 搜索来源",
     "以下链接来自本次真实搜索结果：",
-    ...(["dianping", "meituan", "xiaohongshu", "supplement"] as const).flatMap((key) => {
+    ...(["dianping", "xiaohongshu", "supplement"] as const).flatMap((key) => {
       const label =
         key === "dianping"
           ? "大众点评"
-          : key === "meituan"
-            ? "美团"
-            : key === "xiaohongshu"
-              ? "小红书"
-              : "补充公开评价";
+          : key === "xiaohongshu"
+            ? "小红书"
+            : "补充公开评价";
       return grouped[key].length
         ? [`- ${label}: ${grouped[key].map((c) => `[${c.title}](${c.url})`).join("；")}`]
         : [`- ${label}: 未找到可靠结果`];
@@ -110,7 +105,7 @@ export async function POST(req: NextRequest) {
   } = await supabase.auth.getUser();
   if (!user)
     return NextResponse.json(
-      { code: "GUEST_LIMIT", error: "登录后可搜索大众点评、美团、小红书真实评价" },
+      { code: "GUEST_LIMIT", error: "登录后可搜索大众点评、小红书真实评价" },
       { status: 401 }
     );
 
@@ -122,15 +117,15 @@ export async function POST(req: NextRequest) {
   const query = [restaurant, city].filter(Boolean).join(" ");
 
   try {
-    const [dianping, meituan, xiaohongshu, broad, sentiment] = await Promise.all([
+    const [dianping, xiaohongshu, xhsReality, broad, sentiment] = await Promise.all([
       searchWeb(`"${restaurant}" site:dianping.com ${city} 评价`, 6),
-      searchWeb(`"${restaurant}" site:meituan.com ${city} 评价`, 6),
-      searchWeb(`"${restaurant}" site:xiaohongshu.com ${city} 探店`, 6),
+      searchWeb(`"${restaurant}" site:xiaohongshu.com ${city} 实探`, 6),
+      searchWeb(`"${restaurant}" site:xiaohongshu.com ${city} 去魅`, 6),
       searchWeb(`"${restaurant}" ${city} 评价 排队 服务`, 6),
       searchWeb(`"${restaurant}" ${city} 好评 差评 口味`, 6),
     ]);
 
-    const platformCitations = [...dianping, ...meituan, ...xiaohongshu]
+    const platformCitations = [...dianping, ...xiaohongshu, ...xhsReality]
       .map(normalizeDianpingUrl)
       .filter((c) => allowedCitation(c) && relevantCitation(c, restaurant));
 
@@ -155,7 +150,7 @@ export async function POST(req: NextRequest) {
         user_id: user.id,
         type: "reviews",
         title: `${restaurant}${city ? ` · ${city}` : ""}评价`,
-        input: { requirement: query, sources: ["dianping", "meituan", "xiaohongshu"] },
+        input: { requirement: query, sources: ["dianping", "xiaohongshu"] },
         result: { messages: [] },
       })
       .select("id")
