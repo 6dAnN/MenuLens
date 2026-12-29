@@ -38,7 +38,7 @@ function allowedCitation(c: WebCitation) {
 function relevantCitation(c: WebCitation, restaurant: string) {
   const keyword = restaurant.trim().toLowerCase();
   if (!keyword) return false;
-  return `${c.title}\n${c.content}`.toLowerCase().includes(keyword);
+  return c.title.toLowerCase().includes(keyword);
 }
 
 function sourceBlock(citations: WebCitation[]) {
