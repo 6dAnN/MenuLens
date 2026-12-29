@@ -7,14 +7,17 @@ import MenuAnalyzer from "./MenuAnalyzer";
 import DishAnalyzer from "./DishAnalyzer";
 import RecipeAssistant from "./RecipeAssistant";
 import HistoryPanel from "./HistoryPanel";
-import { Menu, Camera, ChefHat, History, LogOut, LogIn, X, UserPlus } from "lucide-react";
+import InsightsPanel from "./InsightsPanel";
+import { Menu, Camera, ChefHat, PieChart, History, LogOut, LogIn, X, UserPlus } from "lucide-react";
 import Logo from "./Logo";
 import FloatingAssistant from "./FloatingAssistant";
+import { PwaInstallButton } from "./Pwa";
 
 const TABS = [
   { id: "menu", label: "菜单点单", icon: Menu, desc: "上传菜单，生成点单方案、翻译菜单，并搜索真实评价" },
   { id: "dish", label: "拍照识菜", icon: Camera, desc: "上传菜品照片，识别菜系、食材、做法并追问" },
   { id: "recipe", label: "菜谱助手", icon: ChefHat, desc: "告诉我你有什么食材，生成个性化菜谱" },
+  { id: "insights", label: "饮食洞察", icon: PieChart, desc: "基于最近记录，整理饮食偏好、忌口提醒和下一餐建议" },
   { id: "history", label: "历史记录", icon: History, desc: "查看你之前的识别与生成记录" },
 ] as const;
 
@@ -48,6 +51,7 @@ export default function AppShell({ email }: { email: string | null }) {
             <span className="font-bold">MenuLens</span>
           </div>
           <div className="flex items-center gap-3">
+            <PwaInstallButton />
             {email ? (
               <>
                 <span className="text-xs text-[var(--muted)] hidden sm:inline">{email}</span>
@@ -91,6 +95,7 @@ export default function AppShell({ email }: { email: string | null }) {
         {tab === "menu" && <MenuAnalyzer />}
         {tab === "dish" && <DishAnalyzer />}
         {tab === "recipe" && <RecipeAssistant />}
+        {tab === "insights" && <InsightsPanel isGuest={!email} cacheKey={email || "guest"} />}
         {tab === "history" && <HistoryPanel isGuest={!email} />}
       </main>
       <FloatingAssistant />

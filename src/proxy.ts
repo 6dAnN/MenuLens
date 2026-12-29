@@ -40,10 +40,12 @@ export async function proxy(request: NextRequest) {
 
   const isLoginPage = request.nextUrl.pathname === "/login";
   const isApiRoute = request.nextUrl.pathname.startsWith("/api/");
+  const isSharePage = request.nextUrl.pathname.startsWith("/share/");
+  const isPwaAsset = ["/manifest.webmanifest", "/sw.js"].includes(request.nextUrl.pathname);
   if (request.nextUrl.pathname.startsWith("/auth/")) {
     return response;
   }
-  if (!user && !isLoginPage && !isApiRoute && request.nextUrl.pathname !== "/") {
+  if (!user && !isLoginPage && !isApiRoute && !isSharePage && !isPwaAsset && request.nextUrl.pathname !== "/") {
     return NextResponse.redirect(new URL("/login", request.url));
   }
   if (user && isLoginPage) {

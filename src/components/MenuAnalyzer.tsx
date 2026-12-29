@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import ImageUpload from "./ImageUpload";
 import ChatThread from "./ChatThread";
 import ReviewSearch from "./ReviewSearch";
+import ShareAnalysisButton from "./ShareAnalysisButton";
 import { streamPost } from "@/lib/stream";
 import { ScanSearch, Languages, Loader2 } from "lucide-react";
 
@@ -149,14 +150,25 @@ export default function MenuAnalyzer() {
         {loading ? "识别中..." : mode === "order" ? "识别并生成点单方案" : "翻译这份菜单"}
       </button>
       {result && (
-        <ChatThread
-          analysisId={analysisId}
-          requirement={requirement}
-          image={image}
-          initialText={result}
-          streamText={result}
-          placeholder={mode === "order" ? "继续调整或追问：不吃香菜、少辣、预算降到 150..." : "继续追问：这道菜辣吗？过敏原是什么？"}
-        />
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold">
+              {mode === "order" ? "点单方案" : "菜单翻译"}
+            </h2>
+            <ShareAnalysisButton
+              analysisId={analysisId}
+              title={mode === "order" ? "MenuLens 点单方案" : "MenuLens 菜单翻译"}
+            />
+          </div>
+          <ChatThread
+            analysisId={analysisId}
+            requirement={requirement}
+            image={image}
+            initialText={result}
+            streamText={result}
+            placeholder={mode === "order" ? "继续调整或追问：不吃香菜、少辣、预算降到 150..." : "继续追问：这道菜辣吗？过敏原是什么？"}
+          />
+        </div>
       )}
       <ReviewSearch image={image} />
     </div>
