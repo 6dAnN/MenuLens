@@ -1,26 +1,59 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { callLLMStream } from "@/lib/ai";
+import { callLLMStream, searchWeb, type WebCitation } from "@/lib/ai";
 import { SYSTEM_BASE } from "@/lib/prompts";
 
 const REVIEW_SYSTEM = `${SYSTEM_BASE}
 
-你必须联网搜索真实用户评价，并且搜索范围仅限这三个平台：
-- 大众点评 dianping.com
-- 美团 meituan.com
-- 小红书 xiaohongshu.com
+你只能根据用户提供的搜索结果摘录总结餐厅真实评价。搜索结果来自大众点评、美团、小红书。
+要求：
+- 不要使用模型记忆、常识或猜测补充评分、人数、用户名或评价
+- 摘录里没有的信息写"未找到可靠结果"
+- 只输出结论和平台摘要，不要输出"来源"章节，系统会自动附加真实来源
+- 每个平台最多 4 条要点，突出好评、差评、排队、服务、价格和招牌菜
 
-禁止使用其他网站作为评价依据。若某个平台没有可靠结果，明确写"未找到可靠结果"，不要编造评分、人数或评价。输出结构：
+输出结构：
 ## 综合口碑
-## 平台评价摘要
-### 大众点评
-### 美团
-### 小红书
-## 点单参考
-## 来源
-每条重要结论都标注平台，并在"来源"列出可访问链接。没有来源链接的评价不要写成事实。`;
+## 大众点评
+## 美团
+## 小红书
+## 点单参考`;
 
-// POST /api/reviews  { restaurant, city?, image? }
+function allowedCitation(c: WebCitation) {
+  try {
+    const host = new URL(c.url).hostname;
+    return (
+      host.endsWith(".dianping.com") ||
+      host === "dianping.com" ||
+      host.endsWith(".meituan.com") ||
+      host === "meituan.com" ||
+      host.endsWith(".xiaohongshu.com") ||
+      host === "xiaohongshu.com"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function sourceBlock(citations: WebCitation[]) {
+  const grouped = {
+    dianping: citations.filter((c) => new URL(c.url).hostname.includes("dianping.com")),
+    meituan: citations.filter((c) => new URL(c.url).hostname.includes("meituan.com")),
+    xiaohongshu: citations.filter((c) => new URL(c.url).hostname.includes("xiaohongshu.com")),
+  };
+  return [
+    "\n\n## 搜索来源",
+    "以下链接来自本次真实搜索结果：",
+    ...(["dianping", "meituan", "xiaohongshu"] as const).flatMap((key) => {
+      const label = key === "dianping" ? "大众点评" : key === "meituan" ? "美团" : "小红书";
+      return grouped[key].length
+        ? [`- ${label}: ${grouped[key].map((c) => `[${c.title}](${c.url})`).join("；")}`]
+        : [`- ${label}: 未找到可靠结果`];
+    }),
+  ].join("\n");
+}
+
+// POST /api/reviews  { restaurant, city? }
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
   const {
@@ -32,25 +65,35 @@ export async function POST(req: NextRequest) {
       { status: 401 }
     );
 
-  const { restaurant = "", city = "", image } = await req.json();
+  const { restaurant = "", city = "" } = await req.json();
   if (!restaurant || typeof restaurant !== "string") {
     return NextResponse.json({ error: "请填写餐厅名称" }, { status: 400 });
   }
 
   const query = [restaurant, city].filter(Boolean).join(" ");
-  const userText = `请搜索这家餐厅的真实评价：${query}。搜索时优先使用 site:dianping.com、site:meituan.com、site:xiaohongshu.com 分别检索，再综合总结。${
-    image ? "\n菜单图片也一并提供，可用于识别招牌菜和餐厅线索，但评价必须来自网页搜索结果。" : ""
-  }`;
 
   try {
+    const [dianping, meituan, xiaohongshu] = await Promise.all([
+      searchWeb(`site:dianping.com ${query} 评价`, 4),
+      searchWeb(`site:meituan.com ${query} 评价`, 4),
+      searchWeb(`site:xiaohongshu.com ${query} 评价`, 4),
+    ]);
+    const citations = [...dianping, ...meituan, ...xiaohongshu].filter(allowedCitation);
+    if (!citations.length) {
+      return NextResponse.json(
+        { error: "这三个平台没有搜到可靠结果，请确认餐厅名称和城市" },
+        { status: 404 }
+      );
+    }
+
     const { data: record, error } = await supabase
       .from("analyses")
       .insert({
         user_id: user.id,
         type: "reviews",
         title: `${restaurant}${city ? ` · ${city}` : ""}评价`,
-        input: { requirement: query },
-        result: { messages: [], image: image || null },
+        input: { requirement: query, sources: ["dianping", "meituan", "xiaohongshu"] },
+        result: { messages: [] },
       })
       .select("id")
       .single();
@@ -64,27 +107,25 @@ export async function POST(req: NextRequest) {
           for await (const chunk of callLLMStream(
             [
               { role: "system", content: REVIEW_SYSTEM },
-              image
-                ? {
-                    role: "user",
-                    content: [
-                      { type: "text", text: userText },
-                      { type: "image_url", image_url: { url: image } },
-                    ],
-                  }
-                : { role: "user", content: userText },
+              {
+                role: "user",
+                content: `餐厅：${query}\n\n以下是本次搜索到的原始摘录。请只根据这些内容总结，不要补充外部信息：\n\n${citations
+                  .map((c, i) => `### 来源${i + 1}: ${c.title}\nURL: ${c.url}\n内容：${c.content}`)
+                  .join("\n\n")}`,
+              },
             ],
-            3000,
-            { webSearch: true }
+            2500
           )) {
             result += chunk;
             controller.enqueue(encoder.encode(chunk));
           }
+
+          const sources = sourceBlock(citations);
+          result += sources;
+          controller.enqueue(encoder.encode(sources));
           await supabase
             .from("analyses")
-            .update({
-              result: { messages: [{ role: "assistant", content: result }], image: image || null },
-            })
+            .update({ result: { messages: [{ role: "assistant", content: result }] } })
             .eq("id", record.id)
             .eq("user_id", user.id);
         } catch (e) {

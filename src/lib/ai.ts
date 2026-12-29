@@ -7,6 +7,12 @@ export type LLMOptions = {
   webSearch?: boolean;
 };
 
+export type WebCitation = {
+  url: string;
+  title: string;
+  content: string;
+};
+
 export async function callLLM(
   messages: ChatMessage[],
   maxTokens = 3000,
@@ -91,4 +97,36 @@ export async function* callLLMStream(
       }
     }
   }
+}
+
+export async function searchWeb(query: string, maxResults = 5): Promise<WebCitation[]> {
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+      "X-Title": "MenuLens",
+    },
+    body: JSON.stringify({
+      model: process.env.OPENROUTER_MODEL || "qwen/qwen3-vl-8b-instruct",
+      messages: [{ role: "user", content: query }],
+      max_tokens: 1,
+      plugins: [{ id: "web", search: { max_results: maxResults } }],
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Web search failed (${res.status}): ${err.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  const annotations = data.choices?.[0]?.message?.annotations || [];
+  return annotations
+    .map((a: { url_citation?: { url?: string; title?: string; content?: string } }) => ({
+      url: a.url_citation?.url || "",
+      title: a.url_citation?.title || "",
+      content: a.url_citation?.content || "",
+    }))
+    .filter((c: WebCitation) => c.url && c.title);
 }
