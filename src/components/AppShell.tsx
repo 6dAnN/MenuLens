@@ -6,14 +6,16 @@ import { createClient } from "@/lib/supabase/client";
 import MenuAnalyzer from "./MenuAnalyzer";
 import DishAnalyzer from "./DishAnalyzer";
 import RecipeAssistant from "./RecipeAssistant";
+import DiaryPanel from "./DiaryPanel";
 import HistoryPanel from "./HistoryPanel";
 import InsightsPanel from "./InsightsPanel";
-import { Menu, Camera, ChefHat, PieChart, History, LogOut, LogIn, X, UserPlus } from "lucide-react";
+import { CalendarDays, Menu, Camera, ChefHat, PieChart, History, LogOut, LogIn, X, UserPlus } from "lucide-react";
 import Logo from "./Logo";
 import FloatingAssistant from "./FloatingAssistant";
 import { PwaInstallButton } from "./Pwa";
 
 const TABS = [
+  { id: "diary", label: "饮食日记", icon: CalendarDays, desc: "用日历记录每日摄入，拍照识菜后可一键记入今日热量" },
   { id: "menu", label: "菜单点单", icon: Menu, desc: "上传菜单，生成点单方案、翻译菜单，并搜索真实评价" },
   { id: "dish", label: "拍照识菜", icon: Camera, desc: "上传菜品照片，识别菜系、食材、做法并追问" },
   { id: "recipe", label: "菜谱助手", icon: ChefHat, desc: "告诉我你有什么食材，生成个性化菜谱" },
@@ -22,7 +24,7 @@ const TABS = [
 ] as const;
 
 export default function AppShell({ email }: { email: string | null }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("menu");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("diary");
   const [authRequired, setAuthRequired] = useState(false);
   const router = useRouter();
 
@@ -92,6 +94,7 @@ export default function AppShell({ email }: { email: string | null }) {
 
       <main className="max-w-3xl mx-auto px-4 py-6">
         <p className="text-sm text-[var(--muted)] mb-5">{active.desc}</p>
+        {tab === "diary" && <DiaryPanel isGuest={!email} />}
         {tab === "menu" && <MenuAnalyzer />}
         {tab === "dish" && <DishAnalyzer />}
         {tab === "recipe" && <RecipeAssistant />}

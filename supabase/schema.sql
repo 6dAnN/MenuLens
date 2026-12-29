@@ -95,6 +95,44 @@ create policy "users insert own feedback"
 create index if not exists feedback_user_created_idx
   on public.feedback (user_id, created_at desc);
 
+-- 饮食日记：按本地日期记录每日摄入
+create table if not exists public.diary_entries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade,
+  analysis_id uuid references public.analyses on delete set null,
+  entry_date date not null default current_date,
+  title text not null,
+  calories integer not null check (calories >= 0 and calories <= 10000),
+  note text not null default '',
+  source text not null default 'manual' check (source in ('manual', 'dish')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.diary_entries enable row level security;
+
+drop policy if exists "users read own diary entries" on public.diary_entries;
+create policy "users read own diary entries"
+  on public.diary_entries for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "users insert own diary entries" on public.diary_entries;
+create policy "users insert own diary entries"
+  on public.diary_entries for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "users update own diary entries" on public.diary_entries;
+create policy "users update own diary entries"
+  on public.diary_entries for update
+  using (auth.uid() = user_id);
+
+drop policy if exists "users delete own diary entries" on public.diary_entries;
+create policy "users delete own diary entries"
+  on public.diary_entries for delete
+  using (auth.uid() = user_id);
+
+create index if not exists diary_entries_user_date_idx
+  on public.diary_entries (user_id, entry_date desc);
+
 -- 只读分享快照：公开页面不直接读取 analyses，避免暴露用户字段
 create table if not exists public.shared_analyses (
   token text primary key,
@@ -108,6 +146,21 @@ create table if not exists public.shared_analyses (
 );
 
 alter table public.shared_analyses enable row level security;
+
+-- 聚餐投票：匿名访客只能通过 RPC 凭分享 token 读写
+create table if not exists public.share_votes (
+  id uuid primary key default gen_random_uuid(),
+  token text not null references public.shared_analyses(token) on delete cascade,
+  dish text not null,
+  voter text not null,
+  created_at timestamptz not null default now(),
+  unique (token, dish, voter)
+);
+
+alter table public.share_votes enable row level security;
+
+create index if not exists share_votes_token_idx
+  on public.share_votes (token, dish);
 
 drop policy if exists "public read shared analyses" on public.shared_analyses;
 drop policy if exists "owners read shared analyses" on public.shared_analyses;
@@ -182,6 +235,55 @@ as $$
   limit 1;
 $$;
 
+create or replace function public.get_share_votes(p_token text)
+returns table (
+  dish text,
+  votes bigint,
+  voters text[]
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select
+    share_votes.dish,
+    count(*)::bigint as votes,
+    array_agg(share_votes.voter order by share_votes.created_at) as voters
+  from public.share_votes
+  where share_votes.token = p_token
+  group by share_votes.dish
+  order by votes desc, share_votes.dish;
+$$;
+
+create or replace function public.cast_share_vote(
+  p_token text,
+  p_dish text,
+  p_voter text,
+  p_voted boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.shared_analyses where token = p_token) then
+    raise exception '分享链接不存在';
+  end if;
+
+  if p_voted then
+    insert into public.share_votes (token, dish, voter)
+    values (p_token, left(trim(p_dish), 80), left(trim(p_voter), 30))
+    on conflict (token, dish, voter) do nothing;
+  else
+    delete from public.share_votes
+    where token = p_token
+      and dish = left(trim(p_dish), 80)
+      and voter = left(trim(p_voter), 30);
+  end if;
+end;
+$$;
+
 -- 授权应用角色访问
 grant select, insert, update, delete on public.analyses to authenticated;
 grant select on public.analyses to anon;
@@ -190,8 +292,17 @@ grant select, insert, update on public.profiles to authenticated;
 grant all on public.profiles to service_role;
 grant select, insert on public.feedback to authenticated;
 grant all on public.feedback to service_role;
+grant select, insert, update, delete on public.diary_entries to authenticated;
+grant all on public.diary_entries to service_role;
 revoke select on public.shared_analyses from anon;
 grant select, insert, update, delete on public.shared_analyses to authenticated;
 grant all on public.shared_analyses to service_role;
+revoke all on public.share_votes from anon;
+revoke all on public.share_votes from authenticated;
+grant all on public.share_votes to service_role;
 grant execute on function public.get_shared_analysis(text) to anon;
 grant execute on function public.get_shared_analysis(text) to authenticated;
+grant execute on function public.get_share_votes(text) to anon;
+grant execute on function public.get_share_votes(text) to authenticated;
+grant execute on function public.cast_share_vote(text, text, text, boolean) to anon;
+grant execute on function public.cast_share_vote(text, text, text, boolean) to authenticated;

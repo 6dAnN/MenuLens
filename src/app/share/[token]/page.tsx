@@ -7,6 +7,8 @@ import Logo from "@/components/Logo";
 import ChatMessages, { type ChatMessage } from "@/components/ChatMessages";
 import Markdown from "@/components/Markdown";
 import RecipePoster, { type RecipeData } from "@/components/RecipePoster";
+import ShareVotePanel from "@/components/ShareVotePanel";
+import { extractVoteCandidates } from "@/lib/share";
 import { Clock3, LockKeyhole, ScanSearch } from "lucide-react";
 
 type SharedRecord = {
@@ -51,6 +53,12 @@ async function SharedAnalysisContent({
           (m?.role === "user" || m?.role === "assistant") && typeof m?.content === "string"
       )
     : [];
+  const latestAssistantText =
+    [...messages].reverse().find((message) => message.role === "assistant")?.content ||
+    record.result?.text ||
+    "";
+  const voteCandidates =
+    record.type === "menu" ? extractVoteCandidates(latestAssistantText, 8) : [];
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
@@ -95,6 +103,10 @@ async function SharedAnalysisContent({
           <div className="mt-5">
             <RecipePoster data={record.result.recipe} />
           </div>
+        )}
+
+        {voteCandidates.length >= 2 && (
+          <ShareVotePanel token={record.token} candidates={voteCandidates} />
         )}
 
         <div className="mt-8 pt-5 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
